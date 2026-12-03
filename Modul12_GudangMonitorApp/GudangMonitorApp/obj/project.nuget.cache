@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "dgSpecHash": "aJHA/U8gSLU=",
+  "success": false,
+  "projectFilePath": "/Users/rikorizky/PBO-C-/Modul12_GudangMonitorApp/GudangMonitorApp/GudangMonitorApp.csproj",
+  "expectedPackageFiles": [],
+  "logs": [
+    {
+      "code": "NU1301",
+      "level": "Error",
+      "message": "The local source '/tmp/.nuget/packages' doesn't exist.",
+      "projectPath": "/Users/rikorizky/PBO-C-/Modul12_GudangMonitorApp/GudangMonitorApp/GudangMonitorApp.csproj",
+      "filePath": "/Users/rikorizky/PBO-C-/Modul12_GudangMonitorApp/GudangMonitorApp/GudangMonitorApp.csproj",
+      "targetGraphs": []
+    }
+  ]
+}

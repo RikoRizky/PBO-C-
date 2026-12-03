@@ -1,0 +1,69 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GudangMonitorMacApp.MainWindow"
+        Title="GudangMonitorApp - ESP32 Serial Monitor (macOS)"
+        Width="640"
+        Height="440"
+        MinWidth="540"
+        MinHeight="380"
+        WindowStartupLocation="CenterScreen">
+
+  <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" ColumnDefinitions="*,Auto">
+    <!-- Header & Suhu Display -->
+    <StackPanel Grid.Row="0" Grid.Column="0" Spacing="6">
+      <TextBlock Text="Monitoring Suhu Gudang (ESP32)"
+                 FontSize="16"
+                 FontWeight="Bold" />
+      <TextBlock x:Name="lblSuhu"
+                 Text="Suhu: -- °C"
+                 FontSize="28"
+                 FontWeight="Bold"
+                 Margin="0,4,0,0" />
+      <TextBlock x:Name="lblStatus"
+                 Text="Status: Menunggu koneksi"
+                 FontSize="13"
+                 FontWeight="SemiBold"
+                 Foreground="Gray" />
+    </StackPanel>
+
+    <!-- Serial Port Controls -->
+    <StackPanel Grid.Row="0" Grid.Column="1" Spacing="8" Width="260" VerticalAlignment="Top">
+      <TextBlock Text="Serial Port (ESP32):" FontSize="12" FontWeight="SemiBold" />
+      <Grid ColumnDefinitions="*,Auto">
+        <ComboBox x:Name="cmbPort" Grid.Column="0" HorizontalAlignment="Stretch" />
+        <Button x:Name="btnRefresh" Grid.Column="1" Margin="6,0,0,0" Content="Refresh" Click="BtnRefresh_Click" />
+      </Grid>
+      <Button x:Name="btnConnect"
+              Content="Connect"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center"
+              Click="BtnConnect_Click" />
+    </StackPanel>
+
+    <!-- Log Area -->
+    <TextBox x:Name="txtLog"
+             Grid.Row="2"
+             Grid.Column="0"
+             Grid.ColumnSpan="2"
+             Margin="0,14,0,12"
+             IsReadOnly="True"
+             AcceptsReturn="True"
+             TextWrapping="NoWrap"
+             FontFamily="Menlo, Consolas, monospace"
+             FontSize="12" />
+
+    <!-- Footer Controls -->
+    <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="12">
+      <Button x:Name="btnStartLogging"
+              Content="Start Logging"
+              Width="140"
+              HorizontalContentAlignment="Center"
+              Click="BtnStartLogging_Click" />
+      <TextBlock x:Name="lblLogFile"
+                 Text="File log: data_suhu.csv"
+                 VerticalAlignment="Center"
+                 Foreground="Gray"
+                 FontSize="12" />
+    </StackPanel>
+  </Grid>
+</Window>
