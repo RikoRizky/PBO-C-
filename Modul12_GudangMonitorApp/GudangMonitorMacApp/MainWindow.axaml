@@ -40,6 +40,39 @@
               Click="BtnConnect_Click" />
     </StackPanel>
 
+    <StackPanel Grid.Row="1"
+                Grid.Column="0"
+                Grid.ColumnSpan="2"
+                Margin="0,14,0,0"
+                Orientation="Horizontal"
+                Spacing="10"
+                VerticalAlignment="Center">
+      <StackPanel Width="105" Spacing="4">
+        <TextBlock Text="Mode kontrol" FontSize="12" FontWeight="SemiBold" />
+        <ComboBox x:Name="cmbMode" SelectedIndex="0">
+          <ComboBoxItem Content="Otomatis" />
+          <ComboBoxItem Content="Manual" />
+        </ComboBox>
+      </StackPanel>
+      <Button x:Name="btnFanOn"
+              Content="Fan On"
+              Width="78"
+              VerticalAlignment="Bottom"
+              Click="BtnFanOn_Click" />
+      <Button x:Name="btnFanOff"
+              Content="Fan Off"
+              Width="78"
+              VerticalAlignment="Bottom"
+              Click="BtnFanOff_Click" />
+      <StackPanel Width="190" Spacing="4">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="PWM fan" FontSize="12" FontWeight="SemiBold" />
+          <TextBlock x:Name="lblPwm" Grid.Column="1" Text="0" FontSize="12" />
+        </Grid>
+        <Slider x:Name="sldPwm" Minimum="0" Maximum="255" Value="0" />
+      </StackPanel>
+    </StackPanel>
+
     <!-- Log Area -->
     <TextBox x:Name="txtLog"
              Grid.Row="2"

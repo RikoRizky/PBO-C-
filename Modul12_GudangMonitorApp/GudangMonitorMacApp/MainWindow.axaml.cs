@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Microsoft.ML;
 
 namespace GudangMonitorMacApp;
 
@@ -12,9 +13,12 @@ public partial class MainWindow : Window
 {
     private readonly SerialPort _serial = new();
     private CancellationTokenSource? _readCts;
+    private PredictionEngine<TemperatureData, TemperaturePrediction>? _predictionEngine;
     private bool _isLogging;
     private const string LogFilePath = "data_suhu.csv";
-    private const double BatasSuhuBahaya = 35.0; // >= 35.0°C diklasifikasikan Bahaya
+    private bool? _lastPredictedDanger;
+    private string? _lastAutomaticCommand;
+    private int _lastManualPwm = -1;
 
     public MainWindow()
     {
@@ -25,7 +29,30 @@ public partial class MainWindow : Window
 
     private void MainWindow_Opened(object? sender, EventArgs e)
     {
+        cmbMode.SelectionChanged += CmbMode_SelectionChanged;
+        sldPwm.ValueChanged += SldPwm_ValueChanged;
+        UpdateManualControls();
+        LoadPredictionModel();
         LoadAvailablePorts();
+    }
+
+    private void LoadPredictionModel()
+    {
+        string datasetPath = Path.Combine(AppContext.BaseDirectory, "temperature_data.csv");
+        string modelPath = Path.Combine(AppContext.BaseDirectory, "TemperatureModel.zip");
+
+        try
+        {
+            _predictionEngine = TemperatureModelService.LoadOrTrain(datasetPath, modelPath);
+            AppendLog($"Model ML.NET siap: {modelPath}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                   or InvalidOperationException or ArgumentException)
+        {
+            lblStatus.Text = "Status: Gagal memuat model ML";
+            lblStatus.Foreground = Brushes.Red;
+            AppendLog($"[Error] Model ML.NET gagal dimuat/dilatih: {ex.Message}");
+        }
     }
 
     private void LoadAvailablePorts()
@@ -94,12 +121,15 @@ public partial class MainWindow : Window
             _readCts = new CancellationTokenSource();
             _ = Task.Run(() => ReadSerialLoopAsync(_readCts.Token));
 
+            _lastAutomaticCommand = null;
             btnConnect.Content = "Disconnect";
             cmbPort.IsEnabled = false;
             btnRefresh.IsEnabled = false;
             lblStatus.Text = $"Status: Terhubung ({portName})";
             lblStatus.Foreground = Brushes.Green;
             AppendLog($"Terhubung ke {portName} (115200 bps) - menunggu data dari ESP32...");
+            UpdateManualControls();
+            SendAutomaticCommand();
         }
         catch (Exception ex)
         {
@@ -128,11 +158,13 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _lastAutomaticCommand = null;
             btnConnect.Content = "Connect";
             cmbPort.IsEnabled = true;
             btnRefresh.IsEnabled = true;
             lblStatus.Text = "Status: Terputus";
             lblStatus.Foreground = Brushes.Gray;
+            UpdateManualControls();
             AppendLog("Koneksi serial ditutup.");
         }
     }
@@ -190,12 +222,41 @@ public partial class MainWindow : Window
         if (TryParseSuhu(data, out double suhu))
         {
             lblSuhu.Text = $"Suhu: {suhu:F1} °C";
-            string klasifikasi = suhu >= BatasSuhuBahaya ? "Bahaya" : "Normal";
+
+            if (_predictionEngine is null)
+            {
+                lblStatus.Text = "Status: Model ML tidak tersedia";
+                lblStatus.Foreground = Brushes.Red;
+                AppendLog($"[Error] Prediksi dilewati karena model ML tidak tersedia: {data}");
+                return;
+            }
+
+            TemperaturePrediction prediction = _predictionEngine.Predict(
+                new TemperatureData { Temperature = (float)suhu });
+            bool? isDanger =
+                string.Equals(prediction.Prediction, "Danger", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(prediction.Prediction, "Bahaya", StringComparison.OrdinalIgnoreCase)
+                    ? true
+                    : string.Equals(prediction.Prediction, "Normal", StringComparison.OrdinalIgnoreCase)
+                        ? false
+                        : null;
+
+            if (isDanger is null)
+            {
+                lblStatus.Text = $"Status: Label model tidak dikenal ({prediction.Prediction})";
+                lblStatus.Foreground = Brushes.DarkOrange;
+                AppendLog($"[Error] Label hasil prediksi tidak dikenal: {prediction.Prediction}");
+                return;
+            }
+
+            _lastPredictedDanger = isDanger;
+            string klasifikasi = isDanger.Value ? "Bahaya" : "Normal";
 
             lblStatus.Text = $"Status: {klasifikasi} ({data})";
             lblStatus.Foreground = klasifikasi == "Bahaya" ? Brushes.Red : Brushes.Green;
 
             AppendLog($"{data} [{klasifikasi}]");
+            SendAutomaticCommand();
 
             if (_isLogging)
             {
@@ -221,7 +282,7 @@ public partial class MainWindow : Window
             {
                 string tVal = part[2..].Trim();
                 return double.TryParse(tVal, NumberStyles.Float, CultureInfo.InvariantCulture, out suhu)
-                       && !double.IsNaN(suhu);
+                       && double.IsFinite(suhu);
             }
         }
 
@@ -231,7 +292,85 @@ public partial class MainWindow : Window
                                  .Trim();
 
         return double.TryParse(numericPart, NumberStyles.Float, CultureInfo.InvariantCulture, out suhu)
-               && !double.IsNaN(suhu);
+               && double.IsFinite(suhu);
+    }
+
+    private void CmbMode_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        _lastAutomaticCommand = null;
+        _lastManualPwm = -1;
+        UpdateManualControls();
+        SendAutomaticCommand();
+    }
+
+    private void UpdateManualControls()
+    {
+        bool manualEnabled = _serial.IsOpen && cmbMode.SelectedIndex == 1;
+        btnFanOn.IsEnabled = manualEnabled;
+        btnFanOff.IsEnabled = manualEnabled;
+        sldPwm.IsEnabled = manualEnabled;
+    }
+
+    private void BtnFanOn_Click(object? sender, RoutedEventArgs e)
+    {
+        SendSerialCommand("FAN_ON");
+    }
+
+    private void BtnFanOff_Click(object? sender, RoutedEventArgs e)
+    {
+        SendSerialCommand("FAN_OFF");
+    }
+
+    private void SldPwm_ValueChanged(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        int pwm = (int)Math.Round(e.NewValue);
+        lblPwm.Text = pwm.ToString(CultureInfo.InvariantCulture);
+
+        if (_serial.IsOpen && cmbMode.SelectedIndex == 1 && pwm != _lastManualPwm)
+        {
+            if (SendSerialCommand($"PWM:{pwm}"))
+            {
+                _lastManualPwm = pwm;
+            }
+        }
+    }
+
+    private void SendAutomaticCommand()
+    {
+        if (cmbMode.SelectedIndex != 0 || _lastPredictedDanger is null || !_serial.IsOpen)
+        {
+            return;
+        }
+
+        string command = _lastPredictedDanger.Value ? "ALARM" : "FAN_OFF";
+        if (command != _lastAutomaticCommand && SendSerialCommand(command))
+        {
+            _lastAutomaticCommand = command;
+        }
+    }
+
+    private bool SendSerialCommand(string command)
+    {
+        if (!_serial.IsOpen)
+        {
+            AppendLog($"[Peringatan] Perintah {command} tidak dikirim karena serial terputus.");
+            return false;
+        }
+
+        try
+        {
+            _serial.WriteLine(command);
+            AppendLog($"[TX] {command}");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException
+                                   or UnauthorizedAccessException or TimeoutException)
+        {
+            AppendLog($"[Error] Gagal mengirim {command}: {ex.Message}");
+            lblStatus.Text = "Status: Gagal mengirim perintah serial";
+            lblStatus.Foreground = Brushes.Red;
+            return false;
+        }
     }
 
     private void EnsureCsvHeader()

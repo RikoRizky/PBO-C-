@@ -14,7 +14,14 @@
     <PackageReference Include="Avalonia" Version="11.2.5" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.5" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.5" />
+    <PackageReference Include="Microsoft.ML" Version="4.0.2" />
     <PackageReference Include="System.IO.Ports" Version="9.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../temperature_data.csv"
+          Link="temperature_data.csv"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

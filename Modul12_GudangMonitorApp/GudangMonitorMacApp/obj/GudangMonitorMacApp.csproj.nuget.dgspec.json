@@ -59,6 +59,10 @@
               "target": "Package",
               "version": "[11.2.5, )"
             },
+            "Microsoft.ML": {
+              "target": "Package",
+              "version": "[4.0.2, )"
+            },
             "System.IO.Ports": {
               "target": "Package",
               "version": "[9.0.0, )"
