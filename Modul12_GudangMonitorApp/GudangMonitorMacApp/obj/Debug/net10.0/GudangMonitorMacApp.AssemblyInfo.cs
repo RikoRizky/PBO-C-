@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("GudangMonitorMacApp")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1ce586f6c2399667888cff09cd5c238ba056bab0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+6b77671d547bd49f31b68c2aa0dcdfc150067301")]
 [assembly: System.Reflection.AssemblyProductAttribute("GudangMonitorMacApp")]
 [assembly: System.Reflection.AssemblyTitleAttribute("GudangMonitorMacApp")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
